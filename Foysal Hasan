@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Safe Earn Money - Photo Unlocker</title>
+    <!-- টেলিগ্রাম মিনি অ্যাপ স্ক্রিপ্ট -->
+    <script src="https://telegram.org"></script>
+    
+    <!-- আপনার দেওয়া Monetag SDK স্ক্রিপ্ট (https:// যুক্ত করা হয়েছে) -->
+    <script src='https://libtl.com' data-zone='11107827' data-sdk='show_11107827'></script>
+
+    <style>
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background-color: var(--tg-theme-bg-color, #ffffff);
+            color: var(--tg-theme-text-color, #000000);
+            margin: 0;
+            padding: 15px;
+            text-align: center;
+        }
+        .container {
+            max-width: 400px;
+            margin: 0 auto;
+            background: var(--tg-theme-secondary-bg-color, #f4f4f5);
+            padding: 20px;
+            border-radius: 15px;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.1);
+        }
+        .balance-card {
+            background: linear-gradient(135deg, #11998e, #38ef7d);
+            color: white;
+            padding: 15px;
+            border-radius: 12px;
+            margin-bottom: 20px;
+            font-weight: bold;
+        }
+        .balance-amount {
+            font-size: 28px;
+            margin: 5px 0 0 0;
+        }
+        .btn {
+            border: none;
+            padding: 14px 20px;
+            font-size: 16px;
+            border-radius: 8px;
+            cursor: pointer;
+            width: 100%;
+            font-weight: bold;
+            margin-top: 10px;
+            color: #ffffff;
+            transition: 0.3s;
+        }
+        .btn-start { background-color: #2ecc71; }
+        .btn-start:disabled { background-color: #95a5a6; cursor: not-allowed; }
+        .btn-stop { background-color: #e74c3c; display: none; }
+        
+        .status-badge {
+            display: inline-block;
+            padding: 5px 10px;
+            border-radius: 20px;
+            font-size: 14px;
+            font-weight: bold;
+            margin-top: 10px;
+        }
+        .status-off { background-color: #ddd; color: #333; }
+        .status-on { background-color: #ffeaa7; color: #d63031; }
+    </style>
+</head>
+<body>
+
+    <div class="container">
+        <!-- ইউজার ব্যালেন্স -->
+        <div class="balance-card">
+            <div>আপনার বর্তমান ব্যালেন্স</div>
+            <div class="balance-amount">$<span id="user-balance">0.00</span></div>
+        </div>
+
+        <p id="instruction-text">বিজ্ঞপ্তি চালু করুন বাটনে ক্লিক করে একটার পর একটা বিজ্ঞাপন দেখে প্রতিটি বিজ্ঞাপনের জন্য $0.10 করে ইনকাম করুন।</p>
+        
+        <div id="status-badge" class="status-badge status-off">মোড: বন্ধ আছে</div>
+        
+        <!-- বিজ্ঞাপন বাটন -->
+        <button class="btn btn-start" id="startBtn" onclick="watchAd()">▶️ বিজ্ঞাপন দেখে ইনকাম করুন</button>
+        <button class="btn btn-stop" id="stopBtn" onclick="stopAutoAds()">🛑 অটো-নেক্সট বন্ধ করুন</button>
+    </div>
+
+    <script>
+        const tg = window.Telegram.WebApp;
+        tg.ready();
+        tg.expand();
+
+        let currentBalance = parseFloat(localStorage.getItem('balance')) || 0.00;
+        document.getElementById('user-balance').innerText = currentBalance.toFixed(2);
+
+        let isAutoMode = false;
+
+        // বিজ্ঞাপন দেখানোর মূল ফাংশন
+        function watchAd() {
+            if (typeof show_11107827 !== 'function') {
+                alert("বিজ্ঞপ্তি এখনো পুরোপুরি লোড হয়নি, দয়া করে ২ সেকেন্ড অপেক্ষা করুন।");
+                return;
+            }
+
+            // বাটন ডিজেবল করা যাতে ইউজার বারবার ক্লিক করতে না পারে
+            const startBtn = document.getElementById('startBtn');
+            startBtn.disabled = true;
+            startBtn.innerText = "🔄 বিজ্ঞাপন লোড হচ্ছে...";
+
+            // বিজ্ঞাপন প্রদর্শন
+            show_11107827().then(() => {
+                // বিজ্ঞাপন দেখা সফল হলে ব্যালেন্স যোগ হবে
+                currentBalance += 0.10;
+                localStorage.setItem('balance', currentBalance);
+                document.getElementById('user-balance').innerText = currentBalance.toFixed(2);
+
+                // বাটন আগের অবস্থায় ফিরিয়ে আনা
+                startBtn.disabled = false;
+                startBtn.innerText = "▶️ পরবর্তী বিজ্ঞাপন দেখুন";
+
+                // যদি ইউজার 'অটো-নেক্সট' চালু রাখতে চায়, তবে ৩ সেকেন্ড পর বাটনটি নিজে থেকেই ক্লিক হবে (এটি পলিসি সম্মত)
+                if (isAutoMode) {
+                    startBtn.innerText = "⏳ ৩ সেকেন্ড পর পরবর্তী বিজ্ঞাপন আসছে...";
+                    startBtn.disabled = true;
+                    setTimeout(() => {
+                        startBtn.disabled = false;
+                        watchAd();
+                    }, 3000);
+                }
+
+            }).catch((err) => {
+                console.error("বিজ্ঞপ্তি লোড হতে সমস্যা হয়েছে:", err);
+                startBtn.disabled = false;
+                startBtn.innerText = "▶️ আবার চেষ্টা করুন";
+                
+                if (isAutoMode) {
+                    setTimeout(watchAd, 4000); // ব্যর্থ হলে ৪ সেকেন্ড পর আবার ট্রাই করবে
+                }
+            });
+        }
+
+        // বোনাস: আপনি চাইলে এই বাটনটি দিয়ে ইউজারকে অটোমুড অন করার সুযোগ দিতে পারেন
+        function stopAutoAds() {
+            isAutoMode = false;
+            document.getElementById('stopBtn').style.display = 'none';
+            document.getElementById('status-badge').innerText = "মোដ: সাধারণ";
+            document.getElementById('status-badge').className = "status-badge status-off";
+        }
+    </script>
+</body>
+</html>
